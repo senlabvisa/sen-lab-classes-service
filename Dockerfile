@@ -1,0 +1,34 @@
+# Build context attendu : parent senlabvisa/
+
+FROM node:20-alpine AS builder
+RUN corepack enable
+WORKDIR /workspace
+
+COPY sen-lab-shared-types ./sen-lab-shared-types
+WORKDIR /workspace/sen-lab-shared-types
+RUN pnpm install --no-frozen-lockfile
+RUN pnpm build
+
+COPY sen-lab-classes-service /workspace/sen-lab-classes-service
+WORKDIR /workspace/sen-lab-classes-service
+RUN pnpm install --no-frozen-lockfile
+RUN pnpm prisma:generate
+RUN pnpm build
+
+FROM node:20-alpine
+RUN apk add --no-cache bash openssl
+RUN corepack enable
+WORKDIR /workspace/sen-lab-classes-service
+
+COPY --from=builder /workspace/sen-lab-shared-types /workspace/sen-lab-shared-types
+COPY --from=builder /workspace/sen-lab-classes-service/dist ./dist
+COPY --from=builder /workspace/sen-lab-classes-service/node_modules ./node_modules
+COPY --from=builder /workspace/sen-lab-classes-service/prisma ./prisma
+COPY --from=builder /workspace/sen-lab-classes-service/package.json ./
+
+COPY sen-lab-classes-service/docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
+
+EXPOSE 3004
+ENTRYPOINT ["/docker-entrypoint.sh"]
+CMD ["node", "dist/main.js"]

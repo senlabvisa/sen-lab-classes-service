@@ -1,0 +1,59 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../node_modules/.prisma/client"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["classes_svc"]
+}
+
+model Class {
+  id           String   @id @default(uuid())
+  teacherId    String
+  name         String
+  academicYear String
+  subject      String?
+  gradeLevel   String?
+  joinCode     String   @unique
+  whitelist    String[] @default([])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  students    ClassStudent[]
+  assignments Assignment[]
+
+  @@unique([teacherId, name, academicYear])
+  @@map("classes")
+  @@schema("classes_svc")
+}
+
+model ClassStudent {
+  classId    String
+  studentId  String
+  enrolledAt DateTime @default(now())
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([classId, studentId])
+  @@index([studentId])
+  @@map("class_students")
+  @@schema("classes_svc")
+}
+
+model Assignment {
+  id           String   @id @default(uuid())
+  classId      String
+  simulationId String
+  dueAt        DateTime?
+  createdAt    DateTime @default(now())
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, simulationId])
+  @@index([simulationId])
+  @@map("assignments")
+  @@schema("classes_svc")
+}
